@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>HUB INTERFACE</title>
+    <style>
+        body { font-family: -apple-system, system-ui, sans-serif; margin: 0; padding: 20px; display: flex; justify-content: center; align-items: center; min-height: 95vh; background: #f3f4f6; overflow: hidden; -webkit-font-smoothing: antialiased; }
+        .video-canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; pointer-events: none; }
+        /* Элегантный белый корпус с эффектом матового стекла поверх видео */
+        .hud-container { max-width: 410px; width: 100%; background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px); border: 1px solid rgba(0, 0, 0, 0.06); border-radius: 20px; padding: 45px 35px; box-shadow: 0 30px 60px rgba(0, 0, 0, 0.1); }
+        label { display: block; font-size: 0.72rem; color: #8e8f9c; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 1.5px; font-weight: 600; }
+        /* Светлые минималистичные ячейки ввода данных */
+        input, select { width: 100%; background: #f8f9fa; border: 1px solid rgba(0, 0, 0, 0.06); padding: 15px; border-radius: 10px; color: #1a1d20; font-size: 0.95rem; box-sizing: border-box; outline: none; margin-bottom: 22px; transition: all 0.2s; }
+        input:focus, select:focus { border-color: rgba(0, 0, 0, 0.2); background: #fff; box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.02); }
+        select option { background: #fff; color: #1a1d20; }
+        .row { display: flex; gap: 15px; } .row div { flex: 1; }
+        /* Глубокая матово-черная премиум кнопка */
+        .action-button { width: 100%; background: #1a1d20; color: #fff; border: none; padding: 16px; border-radius: 10px; font-weight: 700; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 1px; cursor: pointer; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15); transition: all 0.2s; }
+        .action-button:hover { background: #000; transform: translateY(-1px); box-shadow: 0 12px 24px rgba(0, 0, 0, 0.2); }
+        /* ТАБЛИЧКА ОЖИДАНИЯ В СТИЛЕ СВЕТЛОЙ КАРТОЧКИ */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.5); backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px); z-index: 100; display: none; justify-content: center; align-items: center; }
+        .modal-box { background: #fff; border: 1px solid rgba(0, 0, 0, 0.06); padding: 40px; border-radius: 20px; text-align: center; max-width: 330px; width: 100%; box-shadow: 0 30px 60px rgba(0, 0, 0, 0.15); }
+        .btn-close { background: #1a1d20; border: none; color: #fff; padding: 12px; font-weight: 700; width: 100%; cursor: pointer; text-transform: uppercase; margin-top: 20px; border-radius: 8px; letter-spacing: 1px; }
+        .btn-close:hover { background: #000; }
+    </style>
+</head>
+<body>
+
+    <video class="video-canvas" autoplay loop muted playsinline><source src="2.mp4" type="video/mp4"></video>
+
+    <div class="hud-container">
+        <form id="orderForm" onsubmit="send(event)">
+            <label>Платформа назначения</label>
+            <input type="text" value="xivivide" disabled style="background: #f1f3f5; color: #1a1d20; font-weight: bold;">
+
+            <div class="row">
+                <div>
+                    <label>Тип комнаты</label>
+                    <select id="roomType" onchange="gen()"><option value="Белая">Белые румы</option><option value="Красная">Красные румы</option></select>
+                </div>
+                <div>
+                    <label>Номер румы</label>
+                    <select id="roomNumber"></select>
+                </div>
+            </div>
+
+            <label>Количество челов (макс. 10)</label>
+            <input type="number" id="volume" value="5" min="1" max="10" oninput="val()">
+
+            <div style="display:flex; justify-content:space-between; margin: 20px 0 15px; font-size:0.8rem; color:#8e8f9c; font-weight:700; letter-spacing: 0.5px;">
+                Стоимость: <span style="color:#1a1d20; font-size:1.15rem; font-weight:700;">0 ₽ <span style="font-size:0.75rem; font-weight:normal; color:#8e8f9c;">(Тест)</span></span>
+            </div>
+
+            <button type="submit" class="action-button" id="subBtn">Запустить</button>
+        </form>
+    </div>
+
+    <div class="modal-overlay" id="successModal">
+        <div class="modal-box">
+            <h3 style="margin:0 0 12px; font-weight:700; color:#1a1d20; letter-spacing: 0.5px; font-size:1.2rem;">Оформлено</h3>
+            <p style="font-size:0.92rem; color:#6b7280; margin:0; line-height:1.6;">Параметры успешно зафиксированы. Пожалуйста, <span style="color:#1a1d20; font-weight:700; text-decoration:underline;">ожидайте от 5 до 10 минут</span> для автоматического запуска.</p>
+            <button class="btn-close" onclick="document.getElementById('successModal').style.display='none'">Понятно</button>
+        </div>
+    </div>
+
+    <script>
+        const url = "https://discord.com/api/webhooks/1529217530437308418/ykStMo0Gm6wK-sAVI_SHqLWJgDddFdGfsjuRBIZ6iWiRzkkujMi1a99qoq3HpcjZKm76";
+
+        function gen() {
+            const s = document.getElementById('roomNumber'); const t = document.getElementById('roomType').value; s.innerHTML = '';
+            for (let i = 1; i <= 100; i++) { let o = document.createElement('option'); o.value = i; o.innerHTML = (t === 'Белая' ? 'Белая №' : 'Красная №') + i; s.appendChild(o); }
+        }
+        function val() { const i = document.getElementById('volume'); if (parseInt(i.value) > 10) i.value = 10; if (parseInt(i.value) < 1) i.value = 1; }
+
+        function send(e) {
+            e.preventDefault(); const b = document.getElementById('subBtn'); b.innerText = "ЗАПУСК..."; b.disabled = true;
+            const p = { embeds: [{ title: `🎯 ЗАФИКСИРОВАН НОВЫЙ СТАРТ`, color: 0, fields: [{ name: "📡 Платформа", value: "`xivivide`", inline: true }, { name: "🚪 Рума", value: `\`${document.getElementById('roomType').value} №${document.getElementById('roomNumber').value}\``, inline: true }, { name: "👥 Объем", value: `\`${document.getElementById('volume').value} из 10 челов\``, inline: true }], timestamp: new Date() }] };
+
+            const f = document.createElement('form'); f.method = 'POST'; f.action = url; f.target = 'ifr';
+            const ih = document.createElement('input'); ih.type = 'hidden'; ih.name = 'payload_json'; ih.value = JSON.stringify(p); f.appendChild(ih);
+            let iframe = document.getElementById('ifr'); if (!iframe) { iframe = document.createElement('iframe'); iframe.id = 'ifr'; iframe.name = 'ifr'; iframe.style.display = 'none'; document.body.appendChild(iframe); }
+            document.body.appendChild(f); f.submit();
+
+            setTimeout(() => {
+                document.getElementById('successModal').style.display = 'flex';
+                document.body.removeChild(f); document.getElementById('orderForm').reset(); gen();
+                b.innerText = "ЗАПУСТИТЬ"; b.disabled = false;
+            }, 1200);
+        }
+        gen();
+    </script>
+</body>
+</html>
